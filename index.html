@@ -8,24 +8,37 @@
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:#050204;color:#ffe9f0;font:15px/1.4 Consolas,Menlo,'DejaVu Sans Mono',monospace;overflow:hidden}
 canvas{position:fixed;top:0;left:0;image-rendering:pixelated;touch-action:none;cursor:grab;outline-offset:-4px}
 canvas:active{cursor:grabbing}
-h1{position:fixed;top:clamp(14px,2.5vh,28px);left:20px;margin:0;font-size:clamp(28px,5vw,46px);line-height:1.2;font-weight:700;pointer-events:none}
+h1{position:fixed;top:clamp(14px,2.5vh,28px);left:20px;margin:0;font-size:22px;line-height:1.3;font-weight:700;pointer-events:none}
 button{position:fixed;top:clamp(10px,2vh,24px);right:16px;min-height:44px;padding:0 20px;border:1px solid #c0587c;background:#2a0b18cc;color:inherit;font:inherit;cursor:pointer}
 button:hover{background:#5a1c36}
 :focus-visible{outline:2px solid #ffd9a0;outline-offset:3px}
-#code{position:fixed;bottom:0;left:0;right:0;height:26%;overflow:hidden;pointer-events:none;background:#050204;-webkit-mask:linear-gradient(#0000,#000 45%);mask:linear-gradient(#0000,#000 45%)}
+#rename{top:calc(clamp(10px,2vh,24px) + 52px)}
+#ask{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:20px;text-align:center;background:#05020466}
+#ask label{font-size:clamp(24px,5vw,38px);font-weight:700;line-height:1.25}
+#ask input{width:min(320px,100%);height:52px;padding:0 14px;border:2px solid #c0587c;border-radius:0;background:#12050b;color:inherit;font:inherit;font-size:22px;text-align:center}
+#ask button{position:static;min-width:140px;background:#7a2347}
+#ask button:hover{background:#9a3260}
+#code{position:fixed;bottom:0;left:0;right:0;height:20%;overflow:hidden;pointer-events:none;background:#050204;-webkit-mask:linear-gradient(#0000,#000 45%);mask:linear-gradient(#0000,#000 45%)}
 pre{position:absolute;bottom:clamp(12px,2.5vh,24px);left:max(20px,50% - 380px);right:16px;margin:0;overflow:hidden;color:#e3b6c6;font:13px/1.5 Consolas,Menlo,'DejaVu Sans Mono',monospace}
 #message{position:fixed;inset:40% 20px auto;margin:0;text-align:center}
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0" role="img" aria-label="Two glowing pink glass lilies and a bud blooming through red smoke, built from overlapping pixel words. Left and right arrow keys turn them."></canvas>
-<h1>HI ARFA</h1>
+<h1>word lilies</h1>
 <button id="again" type="button">Bloom again</button>
+<button id="rename" type="button">New name</button>
 <div id="code" aria-hidden="true"><pre id="typed"></pre></div>
+<form id="ask">
+  <label for="name">What's your name?</label>
+  <input id="name" maxlength="16" autocomplete="given-name" autocapitalize="words" spellcheck="false" required autofocus>
+  <button type="submit">Bloom</button>
+</form>
 <p id="message" hidden>This browser can't draw the flowers. Try a current version of Chrome, Edge, Firefox or Safari.</p>
 <script>
 {
@@ -48,16 +61,17 @@ const LEAVES = [
   [[-.04, -1.7, 0], [-.3, -1.2, .3], [-.72, -.72, .1], .065, 1.3],
 ];
 const ROWS = 40, COLS = 10, STARS = 46;
-// The picture is built from these. Letters a-z and spaces only, up to 8 each.
-const WORDS = ['hi arfa', 'petal', 'lily', 'hi arfa', 'bloom', 'glow', 'hi arfa', 'pink', 'night', 'stem', 'leaf', 'smoke', 'hi arfa', 'light', 'open', 'soft', 'root', 'pollen', 'breathe', 'hi arfa', 'red'];
+// The picture is built from these. Letters a-z and spaces only. The visitor's name joins them.
+const WORDS = ['petal', 'lily', 'bloom', 'glow', 'pink', 'night', 'stem', 'leaf', 'smoke', 'light', 'open', 'soft', 'root', 'pollen', 'breathe', 'red'];
+const SLOTS = WORDS.length + 6;
 // A tiny pixel font: five rows per letter, top to bottom.
 const FONT = {
-  ' ': '0 0 0 0 0',
+  ' ': '00 00 00 00 00', '-': '00 00 11 00 00', "'": '1 1 0 0 0',
   a: '010 101 111 101 101', b: '110 101 110 101 110', c: '011 100 100 100 011', d: '110 101 101 101 110',
   e: '111 100 110 100 111', f: '111 100 110 100 100', g: '011 100 101 101 011', h: '101 101 111 101 101',
   i: '1 1 1 1 1', j: '001 001 001 101 010', k: '101 101 110 101 101', l: '100 100 100 100 111',
-  m: '10001 11011 10101 10001 10001', n: '1001 1101 1011 1001 1001', o: '010 101 101 101 010', p: '110 101 110 100 100',
-  q: '010 101 101 110 011', r: '110 101 110 101 101', s: '011 100 010 001 110', t: '111 010 010 010 010',
+  m: '10001 11011 10101 10001 10001', n: '10001 11001 10101 10011 10001', o: '111 101 101 101 111', p: '110 101 110 100 100',
+  q: '010 101 101 110 011', r: '110 101 110 101 101', s: '111 100 111 001 111', t: '111 010 010 010 010',
   u: '101 101 101 101 111', v: '101 101 101 101 010', w: '10001 10001 10101 11011 10001', x: '101 101 010 101 101',
   y: '101 101 010 010 010', z: '111 001 010 100 111',
 };
@@ -240,16 +254,38 @@ precision highp float;
 in vec2 p; uniform sampler2D uTex; out vec4 o;
 void main() { o = texture(uTex, p); }`],
   lit: [PLAIN, GLOW],
+  name: [`#version 300 es
+in vec2 aUV; uniform vec4 uRect; uniform vec2 uCells; out vec2 vAt;
+void main() {
+  vec2 q = aUV * .5 + .5;
+  vAt = vec2(q.x, 1. - q.y) * uCells;
+  gl_Position = vec4((uRect.xy + q * uRect.zw) * 2. - 1., 0., 1.);
+}`, `#version 300 es
+precision highp float;
+in vec2 vAt; uniform vec2 uCells; uniform sampler2D uName;
+uniform float uGrow, uTime, uGain, uSolid; out vec4 o;
+// The visitor's name: every block opens like a petal, from the middle out.
+void main() {
+  if (vAt.x >= uCells.x || vAt.y < 0.) discard;
+  vec4 cell = texelFetch(uName, ivec2(vAt), 0);
+  vec2 f = abs(fract(vAt) - .5) * 2.;
+  float open = smoothstep(cell.g * .7, cell.g * .7 + .3, uGrow);
+  if (cell.r < .5 || max(f.x, f.y) > open) discard;
+  vec3 c = mix(vec3(1., .86, .80), vec3(1., .34, .56), vAt.y / uCells.y);
+  c += .25 * pow(max(sin(vAt.x * .35 - uTime * 1.6), 0.), 8.);
+  c *= .86 + .14 * step(max(f.x, f.y), .72);
+  o = vec4(c * uGain, uSolid);
+}`],
   under: [PLAIN, LIGHT + `in vec2 p; out vec4 o;
 void main() { o = vec4(floor(light(p) * 9.) / 9. * .16, 1.); }`],
   word: [LIGHT + `in vec2 aUV; in vec4 aWord;   // place, size, luck
-uniform float uTime, uWidth[${WORDS.length}];
+uniform float uTime, uWidth[${SLOTS}];
 flat out int vRow; flat out vec3 vTint; flat out float vGain;
 out vec2 vAt;
 // A word sits wherever the flower is bright enough to feed it.
 void main() {
   float size = aWord.z, luck = aWord.w;
-  float k = mod(floor(luck * 997. + uTime * (.08 + .3 * fract(luck * 57.))), ${WORDS.length}.);
+  float k = mod(floor(luck * 997. + uTime * (.08 + .3 * fract(luck * 57.))), ${SLOTS}.);
   vRow = int(k);
   vec2 box = vec2(uWidth[vRow], 6.);
   vTint = light(aWord.xy / uGrid);
@@ -275,7 +311,7 @@ void main() {
 const SOURCE = [SHADERS.word, SHADERS.petal, SHADERS.smoke, SHADERS.blade].map(pair => pair
   .map(s => s.replace(HEAD, '').replace(LIGHT, '').replace(FLOWER, '').replace(PLAIN, '').replace(/^#version.*\n/, '')).join('\n')).join('\n\n').trim() + '\n\n';
 
-let gl, prog, mesh, quad, words, stamens, stars, font, widths, targets, half, W = 0, H = 0, S = 1, middle = 0, GW = 0, GH = 0, quality = 1.5;
+let gl, prog, mesh, quad, words, title, who = '', stamens, stars, font, widths, targets, half, W = 0, H = 0, S = 1, middle = 0, GW = 0, GH = 0, quality = 1.5;
 let time = 0, bloom = 0, closing = false, yaw = 0, speed = 0, drag = null, last = 0, slow = 0, seen = 0, shown = -1;
 
 const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -339,15 +375,17 @@ function setup() {
   stars = geometry(4, sky);
   words = geometry(2, [-1, -1, 1, -1, -1, 1, 1, 1]);
   words.spots = gl.createBuffer();
-  makeFont();
+  makeFont(); makeName();
   targets = null; W = 0;
   return true;
 }
 
 function makeFont() {                                   // one word per band: ink, plus a shadow down and right
-  const wide = 50, tall = WORDS.length * 6, px = new Uint8Array(wide * tall * 4);
+  const plain = who.toLowerCase().normalize('NFD').replace(/[^a-z '-]/g, '').trim();
+  const list = [...WORDS, ...Array.from({ length: 6 }, (_, i) => plain || WORDS[i])];
+  const wide = 100, tall = SLOTS * 6, px = new Uint8Array(wide * tall * 4);
   const put = (x, y, v) => { const i = (y * wide + x) * 4; px[i] = Math.max(px[i], v); px[i + 3] = 255; };
-  widths = WORDS.map((word, k) => {
+  widths = list.map((word, k) => {
     let x = 0;
     for (const ch of word) {
       const rows = FONT[ch].split(' ');
@@ -356,9 +394,40 @@ function makeFont() {                                   // one word per band: in
     }
     return x;
   });
+  if (font) gl.deleteTexture(font);
   font = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, font);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, wide, tall, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  look(gl.NEAREST);
+}
+function makeName() {                                   // the name as a grid of blocks
+  const low = who.toLowerCase();
+  let w = 0, h = 5, on;
+  if ([...low].every(ch => FONT[ch])) {
+    const rows = Array.from({ length: 5 }, (_, y) => [...low].map(ch => FONT[ch].split(' ')[y]).join('0'));
+    w = rows[0].length;
+    on = (x, y) => rows[y][x] === '1';
+  } else {                                              // any other alphabet: borrow the device's letters
+    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    c.width = 400; c.height = 40;
+    g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(who, 200, 20);
+    const px = g.getImageData(0, 0, 400, 40).data, ink = (x, y) => px[(y * 400 + x) * 4 + 3] > 105;
+    let l = 400, r = 0, t = 40, b = 0;
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 400; x++) if (ink(x, y)) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+    if (r >= l) { w = r - l + 1; h = b - t + 1; on = (x, y) => ink(x + l, y + t); }
+  }
+  if (title) gl.deleteTexture(title.tex);
+  title = null;
+  if (!w) return;
+  const px = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on(x, y)) {
+    const i = (y * w + x) * 4, out = Math.abs(x + .5 - w / 2) / (w / 2);
+    px[i] = 255; px[i + 1] = 255 * (.5 * out + .3 * (1 - (y + 1) / h) + .2 * Math.random());
+  }
+  title = { tex: gl.createTexture(), w, h };
+  gl.bindTexture(gl.TEXTURE_2D, title.tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
   look(gl.NEAREST);
 }
 function scatter() {                                    // big words first, small ones pile up on top
@@ -399,8 +468,8 @@ function fit() {
   if (w === W && h === H && targets) return;
   W = w; H = h; GW = canvas.width = gw; GH = canvas.height = gh;
   canvas.style.width = gw * block / dpr + 'px'; canvas.style.height = gh * block / dpr + 'px';
-  S = Math.min(W / 2.75, H * .225);
-  middle = H * .775 - S * 1.62;
+  S = Math.min(W / 2.75, H * .205);
+  middle = H * .70 - S * 1.62;
   scatter();
   if (targets) for (const t of Object.values(targets)) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
   const at = n => [Math.max(1, Math.ceil(W / n)), Math.max(1, Math.ceil(H / n))];
@@ -475,6 +544,18 @@ function draw() {
   gl.bindVertexArray(stars.vao); gl.drawArrays(gl.POINTS, 0, stars.count);
   gl.disable(gl.BLEND);
 
+  const spell = (to, gain, solid = 1, shift = 0) => {
+    if (!title) return;
+    const { w, h } = title;
+    let b = Math.min(GW * .88 / w, GH * .095 / h);       // grid pixels per block
+    if (b > 1) b = Math.floor(b);
+    pass('name', to, { uName: title.tex }, n => {
+      gl.uniform2f(n.uCells, w, h);
+      gl.uniform4f(n.uRect, (Math.round((GW - w * b) / 2) + shift) / GW, (Math.round(GH * .205) - shift) / GH, w * b / GW, h * b / GH);
+      gl.uniform1f(n.uGrow, smooth(2.2, 5.6, bloom)); gl.uniform1f(n.uGain, gain); gl.uniform1f(n.uSolid, solid);
+    });
+  };
+  spell(scene, .4);
   const blur = (from, to, x, y) => pass('blur', to, { uTex: from.tex }, b => gl.uniform2f(b.uStep, x, y));
   const near = S * .007, far = S * .045;
   blur(scene, n1, near / W, 0); blur(n1, n2, 0, near / H);
@@ -489,6 +570,8 @@ function draw() {
   gl.uniform1fv(a['uWidth[0]'], widths);
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.bindVertexArray(words.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, words.many);
+  spell(null, 0, .85, 2); spell(null, 0, .85, 1);   // a shadow, then the name on top
+  spell(null, 1, .86);
   gl.disable(gl.BLEND);
 }
 
@@ -505,10 +588,10 @@ function frame(now) {
   if (!gl || gl.isContextLost()) return;
   const real = Math.max(0, now - last) / 1000 || 0, dt = Math.min(real, .05);
   last = now;
-  if (still.matches) { time = 9; bloom = 9; closing = false; }
+  if (still.matches) { time = 9; bloom = who ? 9 : 0; closing = false; }
   else {
     time += dt;
-    bloom = closing ? bloom - dt * 5 : Math.min(bloom + dt, 9);
+    bloom = closing ? bloom - dt * 5 : who ? Math.min(bloom + dt, 9) : 0;
     if (bloom < .2 && closing) closing = false;
     if (real < .12 && ++seen > 20) {                       // slow device: draw fewer pixels
       slow = real > .036 ? slow + 1 : Math.max(0, slow - 1);
@@ -546,13 +629,24 @@ canvas.addEventListener('keydown', e => {
 $('again').addEventListener('click', () => { bloom = Math.min(bloom, 6.8); closing = true; });
 canvas.addEventListener('webglcontextlost', e => e.preventDefault());
 canvas.addEventListener('webglcontextrestored', setup);
-const showButton = () => { $('again').hidden = still.matches; };
+const showButton = () => { $('again').hidden = still.matches || !who; $('rename').hidden = !who; $('ask').hidden = !!who; };
+$('ask').addEventListener('submit', e => {              // the name never leaves this page
+  e.preventDefault();
+  const name = $('name').value.trim().replace(/\s+/g, ' ');
+  if (!name) { $('name').value = ''; $('name').focus(); return; }
+  who = name; bloom = 0; closing = false; yaw = speed = 0;
+  makeFont(); makeName(); showButton();
+  canvas.setAttribute('aria-label', `The name ${who} blooming together with two glowing pink lilies and a bud, built from overlapping pixel words. Left and right arrow keys turn the flowers.`);
+  canvas.focus({ focusVisible: false });
+});
+$('rename').addEventListener('click', () => { who = ''; bloom = 0; closing = false; makeFont(); makeName(); showButton(); $('name').select(); $('name').focus(); });
+
 still.addEventListener('change', showButton); showButton();
 
 let ok = false;
 try { ok = setup(); } catch (error) { console.error(error); }
 if (ok) requestAnimationFrame(frame);
-else { gl = null; $('message').hidden = false; $('again').hidden = true; }
+else { gl = null; $('message').hidden = false; $('again').hidden = $('rename').hidden = $('ask').hidden = true; }
 }
 </script>
 </body>
