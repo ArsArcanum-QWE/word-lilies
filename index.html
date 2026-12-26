@@ -400,18 +400,13 @@ function makeFont() {                                   // one word per band: in
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, wide, tall, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
   look(gl.NEAREST);
 }
-function makeName() {                                   // the name as a grid of blocks
-  const low = who.toLowerCase();
-  let w = 0, h = 5, on;
-  if ([...low].every(ch => FONT[ch])) {
-    const rows = Array.from({ length: 5 }, (_, y) => [...low].map(ch => FONT[ch].split(' ')[y]).join('0'));
-    w = rows[0].length;
-    on = (x, y) => rows[y][x] === '1';
-  } else {                                              // any other alphabet: borrow the device's letters
+function makeName() {                                   // "Hi" and the name as a grid of blocks
+  let w = 0, h = 0, on;
+  if (who) {
     const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
     c.width = 400; c.height = 40;
-    g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(who, 200, 20);
+    g.font = "17px Consolas, Menlo, 'DejaVu Sans Mono', monospace"; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('Hi ' + who, 200, 20);
     const px = g.getImageData(0, 0, 400, 40).data, ink = (x, y) => px[(y * 400 + x) * 4 + 3] > 105;
     let l = 400, r = 0, t = 40, b = 0;
     for (let y = 0; y < 40; y++) for (let x = 0; x < 400; x++) if (ink(x, y)) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
@@ -555,7 +550,7 @@ function draw() {
       gl.uniform1f(n.uGrow, smooth(2.2, 5.6, bloom)); gl.uniform1f(n.uGain, gain); gl.uniform1f(n.uSolid, solid);
     });
   };
-  spell(scene, .4);
+  spell(scene, .22);
   const blur = (from, to, x, y) => pass('blur', to, { uTex: from.tex }, b => gl.uniform2f(b.uStep, x, y));
   const near = S * .007, far = S * .045;
   blur(scene, n1, near / W, 0); blur(n1, n2, 0, near / H);
@@ -570,8 +565,8 @@ function draw() {
   gl.uniform1fv(a['uWidth[0]'], widths);
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.bindVertexArray(words.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, words.many);
-  spell(null, 0, .85, 2); spell(null, 0, .85, 1);   // a shadow, then the name on top
-  spell(null, 1, .86);
+  spell(null, 0, .6, 1);   // a faint shadow, then the greeting, see-through
+  spell(null, .85, .62);
   gl.disable(gl.BLEND);
 }
 
@@ -634,9 +629,9 @@ $('ask').addEventListener('submit', e => {              // the name never leaves
   e.preventDefault();
   const name = $('name').value.trim().replace(/\s+/g, ' ');
   if (!name) { $('name').value = ''; $('name').focus(); return; }
-  who = name; bloom = 0; closing = false; yaw = speed = 0;
+  who = name[0].toUpperCase() + name.slice(1); bloom = 0; closing = false; yaw = speed = 0;
   makeFont(); makeName(); showButton();
-  canvas.setAttribute('aria-label', `The name ${who} blooming together with two glowing pink lilies and a bud, built from overlapping pixel words. Left and right arrow keys turn the flowers.`);
+  canvas.setAttribute('aria-label', `Hi ${who}, blooming together with two glowing pink lilies and a bud, built from overlapping pixel words. Left and right arrow keys turn the flowers.`);
   canvas.focus({ focusVisible: false });
 });
 $('rename').addEventListener('click', () => { who = ''; bloom = 0; closing = false; makeFont(); makeName(); showButton(); $('name').select(); $('name').focus(); });
